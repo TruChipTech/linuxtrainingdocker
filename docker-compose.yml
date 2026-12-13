@@ -1,0 +1,51 @@
+services:
+  kdev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: linux-kernel-dev:24.04
+    container_name: kdev
+    hostname: kdev
+
+    # Log in as root by default
+    user: root
+    stdin_open: true
+    tty: true
+
+    # Needed for OpenOCD USB access, QEMU/KVM, TAP devices, bridges (brctl),
+    # loop-mounting rootfs images, etc.
+    privileged: true
+
+    # Internet access: the default Docker bridge network gives NAT internet.
+    # Use "network_mode: host" instead if you want the container to share the
+    # host's interfaces directly (handy for Raspberry Pi discovery on the LAN).
+    # network_mode: host
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+
+    volumes:
+      # Shared folder between host and container
+      - ./workspace:/workspace
+      # USB devices (bind mount so hot-plugged probes show up: JTAG/SWD, FTDI, ST-Link, etc.)
+      - /dev/bus/usb:/dev/bus/usb
+      - /run/udev:/run/udev:ro
+      # Optional: reuse the host's SSH keys to reach the Raspberry Pi
+      # - ~/.ssh:/root/.ssh-host:ro
+
+    # privileged already exposes /dev/kvm when the host has it. Uncomment only
+    # if you drop privileged mode (and the host has KVM):
+    # devices:
+    #   - /dev/kvm:/dev/kvm
+    device_cgroup_rules:
+      - 'c 188:* rmw'              # /dev/ttyUSB*  (USB-serial console)
+      - 'c 166:* rmw'              # /dev/ttyACM*
+      - 'c 189:* rmw'              # /dev/bus/usb/* (raw USB, OpenOCD)
+
+    ports:
+      - "3333:3333"   # OpenOCD GDB server
+      - "4444:4444"   # OpenOCD telnet
+      - "1234:1234"   # QEMU gdbstub (-s)
+
+    working_dir: /workspace
+    command: ["/bin/bash", "-l"]
